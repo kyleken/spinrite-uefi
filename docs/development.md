@@ -198,7 +198,8 @@ something other than documentation.
 
 | Job | Python |
 |---|---|
-| ubuntu-latest | 3.8 (the oldest supported) and 3.13 |
+| ubuntu-24.04 | 3.8, the oldest supported (newer runner images no longer offer it) |
+| ubuntu-latest | 3.13 |
 | windows-latest | 3.13 |
 | macos-latest | 3.13 |
 

@@ -96,7 +96,7 @@ $ python spinrite_uefi.py install
 Downloading https://github.com/ReBIOS-Project/ReBIOS/releases/latest/download/rebios.efi
 
 SpinRite stick:  E:\  ("SPINRITE", FAT32, 3.9 GB)
-ReBIOS:          0.14.3, 1528 KB
+ReBIOS:          0.14.3, 1576 KB
 SHA-256:         <the download's hash>
 
 I will add EFI\BOOT\BOOTX64.EFI, rebios.ini and UEFIBOOT.TXT to the stick. Nothing else on it is changed.
