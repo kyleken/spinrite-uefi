@@ -1,0 +1,86 @@
+name: CI
+
+# Unit tests, then an end-to-end run against a real FAT volume, on each
+# operating system the tool supports. Documentation-only changes skip it.
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["**.md", "docs/**", "LICENSE"]
+  pull_request:
+    paths-ignore: ["**.md", "docs/**", "LICENSE"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: ${{ matrix.os }}, Python ${{ matrix.python }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, python: "3.8" }
+          - { os: ubuntu-latest, python: "3.13" }
+          - { os: windows-latest, python: "3.13" }
+          - { os: macos-latest, python: "3.13" }
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ matrix.python }}
+
+      - name: Unit tests
+        run: python -W error -m unittest discover -s tests -v
+        env:
+          SPINRITE_UEFI_NETWORK_TESTS: "1"
+
+      # A small FAT volume stands in for the SpinRite stick.
+
+      - name: Make a FAT volume (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          command -v mkfs.vfat || (sudo apt-get update && sudo apt-get install -y dosfstools)
+          truncate -s 64M "$RUNNER_TEMP/stick.img"
+          mkfs.vfat -n SPINRITE "$RUNNER_TEMP/stick.img"
+          sudo mkdir -p /media/SPINRITE
+          sudo mount -o "loop,uid=$(id -u),gid=$(id -g)" "$RUNNER_TEMP/stick.img" /media/SPINRITE
+          echo "STICK=/media/SPINRITE" >> "$GITHUB_ENV"
+
+      - name: Make a FAT volume (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          hdiutil create -size 64m -fs MS-DOS -volname SPINRITE "$RUNNER_TEMP/stick.dmg"
+          hdiutil attach "$RUNNER_TEMP/stick.dmg"
+          echo "STICK=/Volumes/SPINRITE" >> "$GITHUB_ENV"
+
+      - name: Make a FAT volume (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $vhd = Join-Path $env:RUNNER_TEMP 'stick.vhd'
+          $script = Join-Path $env:RUNNER_TEMP 'diskpart.txt'
+          @"
+          create vdisk file="$vhd" maximum=200 type=fixed
+          select vdisk file="$vhd"
+          attach vdisk
+          convert mbr
+          create partition primary
+          format fs=fat32 label=SPINRITE quick
+          assign letter=S
+          "@ | Set-Content -Encoding ascii $script
+          diskpart /s $script
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          "STICK=S:\" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: End-to-end check on the FAT volume
+        run: python tests/integration_check.py

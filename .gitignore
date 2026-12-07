@@ -1,0 +1,14 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+
+# ReBIOS binaries and images are downloaded, never committed.
+*.efi
+*.img
+*.vhd
+*.dmg
+
+.DS_Store
+Thumbs.db
